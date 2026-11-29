@@ -1103,6 +1103,7 @@ map.on('click',function(){ panel.classList.remove('on'); });
   var sb=document.getElementById('syncbar'), sText=document.getElementById('syncText');
   var opModal=document.getElementById('opModal');
   var busy=false, lastOk="", errMsg="";
+  var REQUIRED_BACKEND=1;   // 必要な共有サーバー(Apps Script)の版。地図側の改善でサーバー更新が要る時だけ上げる
   function setSync(cls, text){ if(!sb)return; sb.className='syncbar '+cls; sText.textContent=text; }
   function fmtTime(){ var d=new Date(); return ('0'+d.getHours()).slice(-2)+':'+('0'+d.getMinutes()).slice(-2); }
   function setState(force){
@@ -1117,6 +1118,16 @@ map.on('click',function(){ panel.classList.remove('on'); });
   }
   function okNow(){ errMsg=""; lastOk=fmtTime(); setState(); }
   function onErr(e){ errMsg=String(e&&e.message||e); busy=false; setState('err'); }
+  // 共有サーバーの版が地図より古い＝再デプロイが必要なときだけ一度だけ知らせる
+  function checkVer(j){
+    var v=(j && j.version!=null)? Number(j.version) : 1;
+    window.__tamaBackendVersion=v;
+    if(v < REQUIRED_BACKEND){
+      var seen=false; try{ seen=sessionStorage.getItem('tama_ver_warned')==='1'; }catch(e){}
+      if(!seen){ try{ sessionStorage.setItem('tama_ver_warned','1'); }catch(e){}
+        toast('共有サーバーの更新が必要です（スプレッドシートの拡張機能→デプロイを管理→新バージョン）。'); }
+    }
+  }
 
   // 画面を1施設ぶん描き直す（マーカーの色／段階と、開いている詳細）
   function repaintAll(){ render(); if(activeNo!=null && document.getElementById('sheet').classList.contains('on')) openSheet(activeNo); }
@@ -1154,6 +1165,7 @@ map.on('click',function(){ panel.classList.remove('on'); });
     if(!syncOn() || busy || navigator.onLine===false){ setState(); return Promise.resolve(); }
     busy=true; setState();
     return api({action:'pull'}).then(function(j){
+      checkVer(j);
       var recs=j.records||{}, changed=false;
       Object.keys(recs).forEach(function(no){
         var s=normSrv(recs[no]); var local=SERVER[no]||REC[no];
@@ -1207,7 +1219,8 @@ map.on('click',function(){ panel.classList.remove('on'); });
     if(!key){ m.textContent='合言葉を入れてください'; m.style.display='block'; document.getElementById('opKey').focus(); return; }
     var old=teamKey; teamKey=key; operator=name.slice(0,30);
     busy=true; setState();
-    api({action:'ping'}).then(function(){
+    api({action:'ping'}).then(function(j){
+      checkVer(j);
       localOnly=false; lsSet(OPKEY,operator); lsSet(TKEY,teamKey); lsSet(LOCALKEY,null);
       opModal.classList.remove('on'); busy=false; okNow(); pull();
     }).catch(function(e){

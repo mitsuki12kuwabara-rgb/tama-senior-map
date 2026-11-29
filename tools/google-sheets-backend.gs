@@ -11,6 +11,12 @@
  * 準備のしかたは tools/google-sheets-setup.md を見てください（1回だけ・5分ほど・無料）。
  */
 
+// このバックエンドの版。地図側（index.htmlの REQUIRED_BACKEND）がこれより新しい版を
+// 要求するようになったら、地図が自動で「共有サーバーの更新（再デプロイ）が必要」と知らせます。
+// → 原則このコードは触らず（記録の中身は data 列のJSONで往復するため項目追加に再デプロイ不要）、
+//   どうしても仕様を変える時だけ、この数字を上げてデプロイし直します。
+var BACKEND_VERSION = 1;
+
 var SHEET_REC = '記録';
 var SHEET_LOG = '履歴';
 var REC_HEAD = ['No', '施設名', '段階番号', '段階', '適性', '連絡した日', '訪問日', '先方の担当',
@@ -67,7 +73,7 @@ function safeAlert(msg) { try { SpreadsheetApp.getUi().alert(msg); } catch (e) {
 
 /* ---------- 地図からの通信 ---------- */
 function doGet() {
-  return json_({ ok: true, app: 'tama-senior-map', note: '地図から使う窓口です。' });
+  return json_({ ok: true, app: 'tama-senior-map', version: BACKEND_VERSION, note: '地図から使う窓口です。' });
 }
 
 function doPost(e) {
@@ -77,7 +83,7 @@ function doPost(e) {
   if (!key) return json_({ ok: false, error: 'no_key', message: 'スプレッドシートで合言葉がまだ決まっていません' });
   if (!req || req.key !== key) { Utilities.sleep(1200); return json_({ ok: false, error: 'key', message: '合言葉がちがいます' }); }
   try {
-    if (req.action === 'ping') return json_({ ok: true, serverTime: Date.now() });
+    if (req.action === 'ping') return json_({ ok: true, version: BACKEND_VERSION, serverTime: Date.now() });
     if (req.action === 'pull') return json_(pull_());
     if (req.action === 'push') return json_(push_(req));
     return json_({ ok: false, error: 'unknown_action' });
@@ -116,7 +122,7 @@ function readAll_(sh) {
 function pull_() {
   var all = readAll_(recSheet_()), recs = {};
   Object.keys(all).forEach(function (no) { recs[no] = all[no].rec; });
-  return { ok: true, records: recs, serverTime: Date.now() };
+  return { ok: true, records: recs, version: BACKEND_VERSION, serverTime: Date.now() };
 }
 
 function push_(req) {

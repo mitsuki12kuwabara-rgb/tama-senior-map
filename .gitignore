@@ -7,3 +7,7 @@ Thumbs.db
 # Python
 __pycache__/
 *.pyc
+# clasp（Apps Script CLI）: ログイン情報とScript IDは公開リポジトリに入れない
+.clasp.json
+.clasprc.json
+node_modules/
